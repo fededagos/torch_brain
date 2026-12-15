@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import h5py
 import numpy as np
+from numpy.typing import ArrayLike
 
 
 def pack_array(
@@ -83,9 +84,13 @@ class PackedArray:
     the HDF5 file open. With preload=True the encoded samples are loaded
     once and the file can be closed. Only requested samples are expanded.
     Index the first axis with an integer, slice, mask or 1D integer array.
+
+    Args:
+        group: HDF5 group written by pack_array.
+        preload: Load encoded values into memory. Defaults to False.
     """
 
-    def __init__(self, group: h5py.Group, *, preload: bool = False):
+    def __init__(self, group: h5py.Group, *, preload: bool = False) -> None:
         self._sample_shape = tuple(group.attrs["sample_shape"])
         self._index = group["index"][:]
         self._values = group["values"]
@@ -125,38 +130,45 @@ class PackedArray:
         if preload:
             self._values = self._values[:]
 
-    def __deepcopy__(self, memo):
+    def __deepcopy__(self, memo: dict) -> PackedArray:
         # Time and mask selections can share the immutable sample store.
         return self
 
-    def __len__(self):
+    def __len__(self) -> int:
         return len(self._index)
 
     @property
-    def shape(self):
+    def shape(self) -> tuple[int, ...]:
+        """Shape after expansion, with time first."""
         return (len(self), *self._sample_shape)
 
     @property
-    def dtype(self):
+    def dtype(self) -> np.dtype:
+        """Original numeric element type."""
         return self._values.dtype if self._palette is None else self._palette.dtype
 
     @property
-    def ndim(self):
+    def ndim(self) -> int:
+        """Number of axes, including time."""
         return len(self.shape)
 
-    def __getitem__(self, indices):
+    def __getitem__(self, indices: ArrayLike | slice) -> np.ndarray | np.generic:
         return self.read(indices)
 
-    def read(self, indices, *, copy=True):
+    def read(
+        self, indices: ArrayLike | slice, *, copy: bool = True
+    ) -> np.ndarray | np.generic:
         """Read a selection along the first axis.
 
-        With copy=False the result may be a read-only view of the
-        preloaded, non-binary data when the selection is contiguous.
+        Args:
+            indices: Integer, slice, boolean mask or one-dimensional indices.
+            copy: Return independent data by default. If False, contiguous
+                preloaded samples may share a read-only view of the store.
         """
 
         ids = self._index[indices]
         if np.ndim(ids) == 0:
-            return self.read([indices], copy=copy)[0]
+            return np.asarray(self.read([indices], copy=copy))[0]
         if ids.ndim != 1:
             raise IndexError("Expected a single time axis.")
         if not len(ids):
