@@ -117,6 +117,12 @@ def test_time_axis(tmp_path, preload, binary, shape):
         assert data.shape == values.shape
         assert data.dtype == values.dtype
         assert data.ndim == values.ndim
+        samples, index = data.to_runs()
+        assert len(samples) < len(data)
+        assert samples[index].tobytes() == values.tobytes()
+        samples[...] = 0
+        index[...] = 0
+        assert data[:].tobytes() == values.tobytes()
         for index in [
             1,
             -1,

@@ -152,6 +152,21 @@ class PackedArray:
         """Number of axes, including time."""
         return len(self.shape)
 
+    def to_runs(self) -> tuple[np.ndarray, np.ndarray]:
+        """Return one sample per consecutive run and a time-to-run index.
+
+        Indexing the samples by the returned index reconstructs the original
+        array. For example, a tensor loader can gather the samples for a
+        whole batch without first expanding each window separately.
+
+        Both arrays are independent of the store. Binary samples are decoded
+        once per run. Use the default disk-backed reader to avoid retaining
+        an additional in-memory copy of the encoded samples.
+        """
+        values = self._values
+        block = values.copy() if isinstance(values, np.ndarray) else values[:]
+        return self._decode(block), self._index.copy()
+
     def __getitem__(self, indices: ArrayLike | slice) -> np.ndarray | np.generic:
         return self.read(indices)
 
@@ -185,9 +200,12 @@ class PackedArray:
         else:
             distinct, inverse = np.unique(ids, return_inverse=True)
             block = self._values[distinct][inverse]
+        return self._decode(block)
+
+    def _decode(self, block: np.ndarray) -> np.ndarray:
         if self._palette is None:
             return block
         values = self._table[block].view(self._palette.dtype)
         return values[:, : int(np.prod(self._sample_shape))].reshape(
-            len(ids), *self._sample_shape
+            len(block), *self._sample_shape
         )

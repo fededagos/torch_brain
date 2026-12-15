@@ -83,3 +83,10 @@ only the requested samples. The index and expansion cost can outweigh the
 savings for small samples or nonrepeating data. Use ordinary arrays in
 that case. The HDF5 group is a separate store. Save a decoded time slice
 to include it in a regular TorchBrain recording.
+
+For a tensor loader that already knows the time indices of a complete
+batch, use ``samples, index = signal.to_runs()`` with the file open. The
+two returned arrays can be converted with ``torch.from_numpy``. Indexing
+``samples[index[batch_indices]]`` expands just the requested batch. This
+loads one decoded sample per run into memory. For binary data with few
+repetitions, keeping the bit-packed representation can use less space.
