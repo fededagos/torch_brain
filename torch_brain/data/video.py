@@ -5,14 +5,23 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+import h5py
 import numpy as np
 
 from .interval import Interval
 from .irregular_ts import IrregularTimeSeries
+from .typing import ArrayLike
 
 
 class _Capture:
-    def __init__(self, path, resize, colorspace, channel_format, cache_frames):
+    def __init__(
+        self,
+        path: str | Path,
+        resize: tuple[int, int] | None,
+        colorspace: str,
+        channel_format: str,
+        cache_frames: int,
+    ) -> None:
         self.cache_frames = cache_frames
         self.cache = {}
         self.path = str(Path(path).resolve())
@@ -23,14 +32,14 @@ class _Capture:
         self.pid = None
         self._open()
 
-    def __deepcopy__(self, memo):
+    def __deepcopy__(self, memo: dict) -> _Capture:
         return self
 
-    def __getstate__(self):
+    def __getstate__(self) -> dict:
         # Spawned DataLoader workers must not pickle the native decoder.
         return {**vars(self), "capture": None, "pid": None, "cache": {}}
 
-    def _open(self):
+    def _open(self) -> None:
         try:
             import cv2
         except ImportError as exc:
@@ -53,13 +62,13 @@ class _Capture:
         c = 1 if self.gray else 3
         self.shape = (c, h, w) if self.channels_first else (h, w, c)
 
-    def close(self):
+    def close(self) -> None:
         self.cache.clear()
         if self.capture is not None:
             self.capture.release()
             self.capture = None
 
-    def read(self, indices):
+    def read(self, indices: np.ndarray) -> np.ndarray:
         import cv2
 
         if self.capture is None or self.pid != os.getpid():
@@ -128,14 +137,14 @@ class LazyVideo(IrregularTimeSeries):
 
     def __init__(
         self,
-        timestamps,
-        video_file,
-        resize=None,
-        colorspace="RGB",
-        channel_format="NCHW",
+        timestamps: ArrayLike,
+        video_file: str | Path,
+        resize: tuple[int, int] | None = None,
+        colorspace: str = "RGB",
+        channel_format: str = "NCHW",
         *,
         cache_frames: int = 0,
-    ):
+    ) -> None:
         if not isinstance(cache_frames, int) or cache_frames < 0:
             raise ValueError("cache_frames must be a nonnegative integer.")
         if resize is not None and not (
@@ -155,7 +164,7 @@ class LazyVideo(IrregularTimeSeries):
             self.close()
             raise
 
-    def _initialize(self, timestamps, length):
+    def _initialize(self, timestamps: ArrayLike, length: int) -> None:
         times = np.asarray(timestamps, dtype=np.float64)
         if (
             times.ndim != 1
@@ -175,12 +184,12 @@ class LazyVideo(IrregularTimeSeries):
         )
 
     def read_frames(self, start: int, end: int) -> np.ndarray:
-        """Decode a half-open window specified by integer frame offsets."""
+        """Decode the frames from start (inclusive) to end (exclusive)."""
         if not 0 <= start <= end <= len(self):
             raise IndexError("Frame window outside video.")
         return self._source.read(self.frame_indices[start:end])
 
-    def _decode(self, selection):
+    def _decode(self, selection: LazyVideo) -> IrregularTimeSeries:
         frames = self._source.read(selection.frame_indices)
         if self is selection:
             self.close()
@@ -189,28 +198,37 @@ class LazyVideo(IrregularTimeSeries):
         selection.frames = frames
         return selection
 
-    def slice(self, start: float, end: float, reset_origin: bool = True):
-        """Decode the half-open time window, resetting timestamps by default."""
+    def slice(
+        self, start: float, end: float, reset_origin: bool = True
+    ) -> IrregularTimeSeries:
+        """Decode the half-open time window in seconds.
+
+        Args:
+            start: Inclusive start time.
+            end: Exclusive end time.
+            reset_origin: Subtract start from returned timestamps by default.
+        """
         return self._decode(super().slice(start, end, reset_origin))
 
-    def select_by_mask(self, mask):
-        """Decode only selected frames, in temporal order."""
+    def select_by_mask(self, mask: ArrayLike) -> IrregularTimeSeries:
+        """Decode the frames selected by a boolean mask in temporal order."""
         return self._decode(super().select_by_mask(mask))
 
-    def to_hdf5(self, file):
+    def to_hdf5(self, file: h5py.Group) -> None:
+        """Saving a lazy reader directly is unsupported. Decode a clip first."""
         raise NotImplementedError("Materialize or slice the video before saving it.")
 
-    def materialize(self):
+    def materialize(self) -> IrregularTimeSeries:
         """Decode the entire movie in place and detach the reader."""
         return self._decode(self)
 
-    def close(self):
+    def close(self) -> None:
         """Release OpenCV resources."""
         self._source.close()
 
-    def __enter__(self):
+    def __enter__(self) -> LazyVideo:
         return self
 
-    def __exit__(self, *args):
+    def __exit__(self, *args: object) -> None:
         if isinstance(self, LazyVideo):
             self.close()

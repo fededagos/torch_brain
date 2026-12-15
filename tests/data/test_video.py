@@ -1,9 +1,11 @@
 import pickle
 
+import h5py
 import numpy as np
 import pytest
 
 from torch_brain.data import Data, Interval, IrregularTimeSeries, LazyVideo
+from torch_brain.data.video import _Capture
 
 
 @pytest.fixture
@@ -52,6 +54,7 @@ def test_camera(camera, layout, color):
         worker = pickle.loads(pickle.dumps(video))
         np.testing.assert_array_equal(worker.read_frames(3, 6), expected[3:6])
         worker.close()
+    assert isinstance(video._source, _Capture)
     assert video._source.capture is None
 
 
@@ -120,8 +123,11 @@ def test_time_selection(camera, tmp_path):
         clip.save(tmp_path / "clip.h5")
         with Data.load(tmp_path / "clip.h5") as saved:
             np.testing.assert_array_equal(saved.camera.frames, rgb[1:4])
-        with pytest.raises(NotImplementedError):
-            video.to_hdf5(None)
+        with (
+            h5py.File(tmp_path / "lazy.h5", "w") as file,
+            pytest.raises(NotImplementedError),
+        ):
+            video.to_hdf5(file)
         video.materialize()
         np.testing.assert_array_equal(video.frames, rgb)
 
@@ -131,7 +137,9 @@ def test_seek_policy(camera, monkeypatch):
     with LazyVideo(
         np.arange(len(rgb)), path, cache_frames=2, channel_format="NHWC"
     ) as video:
+        assert isinstance(video._source, _Capture)
         real = video._source.capture
+        assert real is not None
         calls = []
 
         class Spy:
