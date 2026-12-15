@@ -14,6 +14,7 @@ from .descriptions import (
 )
 from .interval import Interval, LazyInterval
 from .irregular_ts import IrregularTimeSeries, LazyIrregularTimeSeries
+from .packed_array import PackedArray, pack_array
 from .regular_ts import LazyRegularTimeSeries, RegularTimeSeries
 from .serialization import get_default_serialize_fn_map
 from .video import LazyVideo
@@ -46,6 +47,8 @@ __all__ = [
     "RegularTimeSeries",
     "LazyRegularTimeSeries",
     "LazyVideo",
+    "PackedArray",
+    "pack_array",
     "Interval",
     "LazyInterval",
     "Data",
@@ -81,6 +84,7 @@ __api_ref__ = {
                 "LazyIrregularTimeSeries",
                 "LazyRegularTimeSeries",
                 "LazyVideo",
+                "PackedArray",
             ],
         },
         {
@@ -96,6 +100,7 @@ __api_ref__ = {
             "title": "Utility Functions",
             "autosummary": [
                 "concat",
+                "pack_array",
                 "get_default_serialize_fn_map",
             ],
         },

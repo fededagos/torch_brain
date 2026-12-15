@@ -42,3 +42,44 @@ The lazy reader is a runtime object. To save a decoded clip using
 ``Data.save``, slice the recording first. Calling ``materialize()`` on the
 entire reader decodes all frames in memory and turns it into an ordinary
 irregular time series. This can require much more RAM than the compressed video file.
+
+Lossless numeric arrays
+-----------------------
+
+For a numeric stimulus with repeated samples or a binary alphabet, use
+:func:`~torch_brain.data.pack_array`. This works without OpenCV and preserves
+the dtype and layout. The time axis comes first. Scalar series, vectors and
+higher-dimensional samples all use the same storage.
+
+.. code-block:: python
+
+    import h5py
+    import numpy as np
+    from torch_brain.data import LazyVideo, PackedArray, pack_array
+
+    rng = np.random.default_rng(42)
+    values = rng.choice([-1, 1], size=(100, 8)).astype(np.int8)
+    with h5py.File("patterns.h5", "w") as store:
+        pack_array(store, values, binary_values=(-1, 1))
+        signal = PackedArray(store)
+        np.testing.assert_array_equal(signal[8:24], values[8:24])
+
+    frames = np.repeat(rng.random((30, 80, 90), dtype=np.float32), 2, axis=0)
+    with h5py.File("stimulus.h5", "w") as store:
+        pack_array(store, frames)
+        video = LazyVideo.from_packed(np.arange(60) / 60, store, preload=True)
+    np.testing.assert_array_equal(video.read_frames(4, 12), frames[4:12])
+
+The writer accepts a NumPy array or HDF5 dataset. It reads blocks and
+stores consecutive byte-identical samples once, with an eight-byte index
+per input sample. A two-value palette additionally packs eight elements
+per byte, padding the last byte of each sample. Values must round-trip
+exactly or writing fails. Discard the destination group on a failed write.
+
+By default the index stays in memory and the caller keeps the file open.
+Open a separate HDF5 handle in each worker. With ``preload=True`` the encoded
+values also stay in memory and the file can be closed. Both modes expand
+only the requested samples. The index and expansion cost can outweigh the
+savings for small samples or nonrepeating data. Use ordinary arrays in
+that case. The HDF5 group is a separate store. Save a decoded time slice
+to include it in a regular TorchBrain recording.

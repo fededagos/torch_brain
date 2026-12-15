@@ -1,14 +1,16 @@
-"""Lazy video windows over camera files."""
+"""Lazy video windows over camera files and losslessly indexed numeric arrays."""
 
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
+import h5py
 import numpy as np
 
 from .interval import Interval
 from .irregular_ts import IrregularTimeSeries
+from .packed_array import PackedArray
 
 
 class _Capture:
@@ -121,10 +123,10 @@ class LazyVideo(IrregularTimeSeries):
 
     Use one reader per thread. Spawned workers reopen their own decoder.
     Use a context manager to release it promptly. Accurate random seeks depend
-    on the container and codec.
+    on the container and codec. For exact numerical stimuli use from_packed.
     """
 
-    _source: _Capture
+    _source: PackedArray | _Capture
 
     def __init__(
         self,
@@ -174,11 +176,35 @@ class LazyVideo(IrregularTimeSeries):
             timestamps=times, frame_indices=np.arange(length), domain=domain
         )
 
-    def read_frames(self, start: int, end: int) -> np.ndarray:
-        """Decode a half-open window specified by integer frame offsets."""
+    @classmethod
+    def from_packed(cls, timestamps, group: h5py.Group, *, preload: bool = False):
+        """Read a group written by pack_array without OpenCV.
+
+        Keep the caller-owned file open during use, or preload the compact
+        frame store into RAM. Both modes expand only requested windows and
+        retain the input dtype and channel layout.
+        """
+        obj = cls.__new__(cls)
+        source = PackedArray(group, preload=preload)
+        if source.ndim < 3:
+            raise ValueError("Video requires at least two spatial dimensions.")
+        obj._source = source
+        obj._initialize(timestamps, len(source))
+        return obj
+
+    def read_frames(self, start: int, end: int, *, copy: bool = True) -> np.ndarray:
+        """Decode [start, end) by integer frame number, without temporal metadata.
+
+        With copy=False, a contiguous unencoded window may share memory with
+        the preloaded video. Do not modify the result in that case.
+        """
         if not 0 <= start <= end <= len(self):
             raise IndexError("Frame window outside video.")
-        return self._source.read(self.frame_indices[start:end])
+        source = self._source
+        indices = self.frame_indices[start:end]
+        if isinstance(source, PackedArray):
+            return source.read(indices, copy=copy)
+        return source.read(indices)
 
     def _decode(self, selection):
         frames = self._source.read(selection.frame_indices)
@@ -205,8 +231,9 @@ class LazyVideo(IrregularTimeSeries):
         return self._decode(self)
 
     def close(self):
-        """Release OpenCV resources."""
-        self._source.close()
+        """Release OpenCV resources. Packed HDF5 files belong to the caller."""
+        if isinstance(self._source, _Capture):
+            self._source.close()
 
     def __enter__(self):
         return self
