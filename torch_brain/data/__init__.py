@@ -16,6 +16,7 @@ from .interval import Interval, LazyInterval
 from .irregular_ts import IrregularTimeSeries, LazyIrregularTimeSeries
 from .regular_ts import LazyRegularTimeSeries, RegularTimeSeries
 from .serialization import get_default_serialize_fn_map
+from .video import LazyVideo
 
 
 def __getattr__(name):
@@ -44,6 +45,7 @@ __all__ = [
     "LazyIrregularTimeSeries",
     "RegularTimeSeries",
     "LazyRegularTimeSeries",
+    "LazyVideo",
     "Interval",
     "LazyInterval",
     "Data",
@@ -78,6 +80,7 @@ __api_ref__ = {
                 "LazyInterval",
                 "LazyIrregularTimeSeries",
                 "LazyRegularTimeSeries",
+                "LazyVideo",
             ],
         },
         {

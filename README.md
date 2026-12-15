@@ -92,6 +92,10 @@ window = data.slice(1.0, 3.0)
 
 This is why a torch_brain `Dataset` is indexed by time, not by integer (see below).
 
+For timestamped camera recordings, see the
+[lazy video guide](docs/source/guides/data/video.rst). Install the optional
+`video` extra for OpenCV files.
+
 ## Training pipelines
 
 torch_brain leans on the standard PyTorch training loop, and most of its job is

@@ -27,7 +27,7 @@ jobs:
       run: |
         source venv/bin/activate
         uv pip install --upgrade pip
-        uv pip install -e ".[dev]"
+        uv pip install -e ".[dev,video]"
         uv pip install lightning
     - name: Install plugin
       run: |
