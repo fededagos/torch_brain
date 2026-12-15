@@ -92,6 +92,11 @@ window = data.slice(1.0, 3.0)
 
 This is why a torch_brain `Dataset` is indexed by time, not by integer (see below).
 
+For camera recordings or repeated stimulus frames, see the
+[lazy video guide](docs/source/guides/data/video.rst). Install the optional
+`video` extra for OpenCV files. Numeric stimuli can use the built-in lossless
+HDF5 frame index.
+
 ## Training pipelines
 
 torch_brain leans on the standard PyTorch training loop, and most of its job is

@@ -33,4 +33,5 @@ from disk, what lazy-loading means, and more.
     :caption: Advanced Concepts
 
     gappy_regular_ts
+    video
 

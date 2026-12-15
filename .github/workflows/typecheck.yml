@@ -23,7 +23,7 @@ jobs:
         run: |
           uv venv venv -p 3.10
           source venv/bin/activate
-          uv pip install -e ".[dev]"
+          uv pip install -e ".[dev,video]"
 
       - name: Run ty
         run: |
